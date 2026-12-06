@@ -1,12 +1,20 @@
 // --- 1. ASOSIY SAHNA VA RENDERER SOZLAMALARI ---
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); 
+renderer.outputColorSpace = THREE.SRGBColorSpace; 
 document.body.appendChild(renderer.domElement);
 
 camera.position.z = 12;
+
+// --- YERNI TINIQ KO'RSATISH UCHUN YORUG'LIK ---
+const ambientLight = new THREE.AmbientLight(0xffffff, 1.2); 
+scene.add(ambientLight);
+const sunLight = new THREE.DirectionalLight(0xffffff, 2.5);
+sunLight.position.set(5, 5, 5);
+scene.add(sunLight);
 
 // --- 2. FON YULDUZLARI ---
 const starGeometry = new THREE.BufferGeometry();
@@ -16,7 +24,7 @@ starGeometry.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
 const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({ color: 0xffffff, size: 0.05 }));
 scene.add(stars);
 
-// --- 3. METEORLAR (SPRITE VA TEXTURE) ---
+// --- 3. METEORLAR ---
 const createMeteorTexture = () => {
     const canvas = document.createElement('canvas');
     canvas.width = 512; canvas.height = 512;
@@ -42,12 +50,7 @@ const meteorCount = 20;
 const meteors = [];
 
 for (let i = 0; i < meteorCount; i++) {
-    const material = new THREE.SpriteMaterial({ 
-        map: meteorTexture, 
-        transparent: true, 
-        blending: THREE.AdditiveBlending, 
-        depthWrite: false 
-    });
+    const material = new THREE.SpriteMaterial({ map: meteorTexture, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
     const sprite = new THREE.Sprite(material);
     const m = { 
         sprite, 
@@ -63,47 +66,29 @@ for (let i = 0; i < meteorCount; i++) {
     scene.add(sprite);
 }
 
-// --- 4. SATURN (PLANET VA HALQA) ---
+// --- 4. YER SAYYORASI ---
 const saturnGroup = new THREE.Group();
 scene.add(saturnGroup);
 
-// Planet (Qora nuqtalar tuzatilgan)
-const planetGeo = new THREE.SphereGeometry(1.5, 120, 120); 
-const planetMat = new THREE.PointsMaterial({ 
-    color: 0x00aaff, 
-    size: 0.015, 
-    transparent: true, 
-    opacity: 0.9,
-    depthWrite: false, // Qora dog'ni yo'qotadi
-    blending: THREE.AdditiveBlending 
+const textureLoader = new THREE.TextureLoader();
+const earthMap = textureLoader.load('https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/earth_atmos_2048.jpg', (texture) => {
+    texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.colorSpace = THREE.SRGBColorSpace;
 });
-const planet = new THREE.Points(planetGeo, planetMat);
+
+const planetGeo = new THREE.SphereGeometry(2, 128, 128); 
+const planetMat = new THREE.MeshPhongMaterial({ 
+    map: earthMap, 
+    shininess: 15,
+    transparent: true,
+    opacity: 1
+});
+const planet = new THREE.Mesh(planetGeo, planetMat);
 saturnGroup.add(planet);
 
-// Halqa (Qora nuqtalar tuzatilgan)
-const ringCount = 25000;
-const ringPositions = new Float32Array(ringCount * 3);
-for(let i=0; i<ringCount; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const radius = 2.1 + Math.random() * 1.1; 
-    ringPositions[i*3] = Math.cos(angle) * radius;
-    ringPositions[i*3+1] = (Math.random() - 0.5) * 0.005; 
-    ringPositions[i*3+2] = Math.sin(angle) * radius;
-}
-const ringGeo = new THREE.BufferGeometry();
-ringGeo.setAttribute('position', new THREE.BufferAttribute(ringPositions, 3));
-const ringMat = new THREE.PointsMaterial({ 
-    color: 0x0088ff, 
-    size: 0.009, 
-    transparent: true, 
-    opacity: 0.8,
-    depthWrite: false, // Qora dog'ni yo'qotadi
-    blending: THREE.AdditiveBlending 
-});
-const ring = new THREE.Points(ringGeo, ringMat);
-saturnGroup.add(ring);
-
-// --- 5. ICHKI YULDUZLAR (PORTLASH ANIMATSIYASI UCHUN) ---
+// --- 5. ICHKI YULDUZLAR ---
 const innerCount = 4500; 
 const innerPos = new Float32Array(innerCount * 3);
 const initialPos = new Float32Array(innerCount * 3); 
@@ -118,9 +103,9 @@ for(let i=0; i<innerCount; i++) {
     const y = r * Math.sin(phi) * Math.sin(theta);
     const z = r * Math.cos(phi);
 
-    innerPos[i*3] = x; initialPos[i*3] = x;
-    innerPos[i*3+1] = y; initialPos[i*3+1] = y;
-    innerPos[i*3+2] = z; initialPos[i*3+2] = z;
+    innerPos[i*3] = initialPos[i*3] = x;
+    innerPos[i*3+1] = initialPos[i*3+1] = y;
+    innerPos[i*3+2] = initialPos[i*3+2] = z;
 
     targetExplosionPos[i*3] = x * 80;
     targetExplosionPos[i*3+1] = y * 80;
@@ -128,53 +113,44 @@ for(let i=0; i<innerCount; i++) {
 }
 const innerGeo = new THREE.BufferGeometry();
 innerGeo.setAttribute('position', new THREE.BufferAttribute(innerPos, 3));
-const innerMat = new THREE.PointsMaterial({ 
-    color: 0xffffff, 
-    size: 0.045, 
-    transparent: true, 
-    opacity: 0,
-    depthWrite: false, 
-    blending: THREE.AdditiveBlending 
-});
+const innerMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.045, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
 const innerStars = new THREE.Points(innerGeo, innerMat);
 scene.add(innerStars);
 
 // --- 6. MEDIAPIPE VA QO'L BOSHQARUVI ---
 let isExploding = false;
 let currentTargetZ = 12;
-const animationSpeed = 0.02; // SEKIN VA SIMMETRIK TEZLIK
+const animationSpeed = 0.02; 
 const videoElement = document.querySelector('.input_video');
 let prevHand = null;
-
-// QOTISHLARNI YO'QOTISH UCHUN SILLIQLASH O'ZGARUVCHILARI
 let targetDeltaX = 0;
 let targetDeltaY = 0;
 const rotateAxisY = new THREE.Vector3(0, 1, 0);
 const rotateAxisX = new THREE.Vector3(1, 0, 0);
 
+// QO'L BOR YOKI YO'QLIGINI TEKSHIRUVCHI O'ZGARUVCHI
+let isHandDetected = false; 
+
 function onResults(results) {
     if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        isHandDetected = true; // Qo'l ko'rindi
         const lm = results.multiHandLandmarks[0];
-        
-        // Aylantirish mantiqi (Birdaniga aylantirmay, nishonni belgilaymiz)
         if (prevHand) {
             targetDeltaX += (lm[9].x - prevHand.x) * 15;
             targetDeltaY += (lm[9].y - prevHand.y) * 15;
         }
         prevHand = { x: lm[9].x, y: lm[9].y };
-        
-        // Zoom (Pinch) mantiqi
         const dist = Math.sqrt(Math.pow(lm[4].x - lm[8].x, 2) + Math.pow(lm[4].y - lm[8].y, 2));
         if (dist > 0.15) currentTargetZ = 3.5;
         else if (dist < 0.06) currentTargetZ = 12;
 
-        // Portlash mantiqi (Ochiq qo'l / Musht)
         const isFullOpen = lm[8].y < lm[5].y && lm[12].y < lm[9].y && lm[16].y < lm[13].y && lm[20].y < lm[17].y;
         const isClosed = lm[8].y > lm[5].y && lm[12].y > lm[9].y;
 
         if (isFullOpen) isExploding = true;
         if (isClosed) isExploding = false;
     } else {
+        isHandDetected = false; // Qo'l yo'q
         prevHand = null;
     }
 }
@@ -188,15 +164,12 @@ new Camera(videoElement, { onFrame: async () => await hands.send({image: videoEl
 function animate() { 
     requestAnimationFrame(animate); 
     
-    // Fon harakati
     stars.rotation.y += 0.0001; 
-
-    // Yoyilgan yulduzlar havoda qotib qolmasligi uchun uzluksiz aylanadi
     innerStars.rotation.y += 0.001;
     innerStars.rotation.z += 0.0005;
 
-    // --- QOTISHLARNI YO'Q QILUVCHI SILLIQ AYLANISH (SMOOTHING) ---
-    const smoothFactor = 0.15; // Silliqlash darajasi
+    // Qo'l bilan boshqarilgandagi silliq aylanish
+    const smoothFactor = 0.15; 
     const moveX = targetDeltaX * smoothFactor;
     const moveY = targetDeltaY * smoothFactor;
     
@@ -205,40 +178,33 @@ function animate() {
     
     targetDeltaX -= moveX;
     targetDeltaY -= moveY;
-    // -------------------------------------------------------------
+
+    // YERNING AVTOMATIK AYLANISHI (QO'L KO'RINMAGANDA)
+    if (!isHandDetected) {
+        saturnGroup.rotateOnWorldAxis(rotateAxisY, 0.002); // 0.002 - avtomatik aylanish tezligi
+    }
     
-    // Kamera zoom (Silliq)
     camera.position.z = THREE.MathUtils.lerp(camera.position.z, currentTargetZ, animationSpeed);
 
     const posAttr = innerGeo.attributes.position.array;
 
     if (isExploding) {
-        // --- PORTLASH (YOYILISH) ---
         planetMat.opacity = THREE.MathUtils.lerp(planetMat.opacity, 0, animationSpeed * 3);
-        ringMat.opacity = THREE.MathUtils.lerp(ringMat.opacity, 0, animationSpeed * 3);
         innerMat.opacity = THREE.MathUtils.lerp(innerMat.opacity, 1, animationSpeed * 2);
-        
         for(let i=0; i<innerCount * 3; i++) {
             posAttr[i] = THREE.MathUtils.lerp(posAttr[i], targetExplosionPos[i], animationSpeed);
         }
     } else {
-        // --- YIG'ILISH (MARKAZGA QAYTISH) ---
-        planetMat.opacity = THREE.MathUtils.lerp(planetMat.opacity, 0.9, animationSpeed);
-        ringMat.opacity = THREE.MathUtils.lerp(ringMat.opacity, 0.8, animationSpeed);
+        planetMat.opacity = THREE.MathUtils.lerp(planetMat.opacity, 1, animationSpeed);
         innerMat.opacity = THREE.MathUtils.lerp(innerMat.opacity, 0, animationSpeed * 3);
-        
         for(let i=0; i<innerCount * 3; i++) {
             posAttr[i] = THREE.MathUtils.lerp(posAttr[i], initialPos[i], animationSpeed);
         }
     }
 
-    // Saturn butunlay yo'qolganda renderni to'xtatish (Qora dog' bo'lmasligi uchun qo'shimcha himoya)
     planet.visible = planetMat.opacity > 0.005;
-    ring.visible = ringMat.opacity > 0.005;
-
     innerGeo.attributes.position.needsUpdate = true;
 
-    // Meteorlar harakati
     meteors.forEach(m => {
         m.x += m.vel; m.y += m.vel * 0.4;
         m.sprite.position.set(m.x, m.y, m.z);
@@ -252,7 +218,6 @@ function animate() {
     renderer.render(scene, camera); 
 }
 
-// Oyna o'lchami o'zgarganda to'g'irlash
 window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();

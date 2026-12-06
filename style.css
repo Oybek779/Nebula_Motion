@@ -1,15 +1,20 @@
-body {
-    margin: 0;
-    padding: 0;
-    overflow: hidden; /* Ekranda skroll paydo bo'lmasligi uchun */
-    background-color: #000; /* Orqa fon qora */
+body { 
+    margin: 0; 
+    overflow: hidden; 
+    background-color: #000; 
 }
 
-#canvas-container {
-    width: 100vw;
-    height: 100vh;
+canvas { 
+    display: block; 
+}
+
+.input_video {
     position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 1;
+    bottom: 20px;
+    right: 20px;
+    width: 200px;
+    border-radius: 12px;
+    border: 2px solid #00aaff;
+    transform: scaleX(-1); /* Oyna effekti */
+    z-index: 10;
 }
